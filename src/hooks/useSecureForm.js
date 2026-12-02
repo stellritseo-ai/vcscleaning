@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 
+function extractErrorMessage(data, fallback) {
+  if (typeof data?.error === 'string' && data.error.trim()) return data.error;
+  if (typeof data?.error?.message === 'string' && data.error.message.trim()) {
+    return data.error.message;
+  }
+  if (typeof data?.message === 'string' && data.message.trim()) return data.message;
+  return fallback;
+}
+
 export function useSecureForm(formType) {
   const [challengeToken, setChallengeToken] = useState('');
   const [challengePrompt, setChallengePrompt] = useState('');
@@ -21,18 +30,28 @@ export function useSecureForm(formType) {
       const data = await res.json().catch(() => ({}));
       if (res.status === 403 && data?.code === 'REGION_BLOCKED') {
         setRegionBlocked(true);
-        setError(data.error || 'Form submissions from your region are currently not accepted.');
+        setError(
+          extractErrorMessage(
+            data,
+            'Form submissions from your region are currently not accepted.'
+          )
+        );
         setChallengeToken('');
         setChallengePrompt('');
         return;
       }
       if (!res.ok || !data?.ok) {
-        setError(data?.error || 'Could not load human verification. Please click refresh.');
+        setError(
+          extractErrorMessage(
+            data,
+            'Could not load human verification. Please click New Question or call (860) 268-6686.'
+          )
+        );
         return;
       }
       setRegionBlocked(false);
-      setChallengeToken(data.token);
-      setChallengePrompt(data.prompt);
+      setChallengeToken(String(data.token || ''));
+      setChallengePrompt(String(data.prompt || ''));
       setError('');
     } catch {
       setError('Unable to reach the form server. Please refresh or call (860) 268-6686.');
@@ -53,7 +72,7 @@ export function useSecureForm(formType) {
       }
 
       if (!challengeToken) {
-        setError('Human verification is still loading. Please refresh and try again.');
+        setError('Human verification is still loading. Please click New Question and try again.');
         return { ok: false };
       }
 
@@ -85,17 +104,22 @@ export function useSecureForm(formType) {
 
         if (res.status === 403 && data?.code === 'REGION_BLOCKED') {
           setRegionBlocked(true);
-          setError(data.error || 'Form submissions from your region are currently not accepted.');
+          setError(
+            extractErrorMessage(
+              data,
+              'Form submissions from your region are currently not accepted.'
+            )
+          );
           return { ok: false };
         }
 
         if (!res.ok || !data?.ok) {
-          setError(data?.error || 'Unable to submit form. Please try again.');
-          // Refresh challenge on any token/answer failure so user gets a fresh prompt
+          const errMsg = extractErrorMessage(data, 'Unable to submit form. Please try again.');
+          setError(errMsg);
           if (data?.code !== 'VALIDATION_ERROR') {
             loadChallenge();
           }
-          return { ok: false, error: data?.error };
+          return { ok: false, error: errMsg };
         }
 
         return { ok: true, message: data.message, messageId: data.messageId };

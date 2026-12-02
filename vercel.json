@@ -1,0 +1,12 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/$1"
+    },
+    {
+      "source": "/((?!api/|assets/|images/|project/|css/|js/|bootstrap/|fancybox/|font-awesome/|fonts/|skins/|fav\\.png|sitemap\\.xml).*)",
+      "destination": "/index.html"
+    }
+  ]
+}

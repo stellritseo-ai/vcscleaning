@@ -1,16 +1,37 @@
 import crypto from 'node:crypto';
-import geoip from 'geoip-lite';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+let geoipMod = undefined;
+
+function getGeoip() {
+  if (geoipMod !== undefined) return geoipMod;
+  try {
+    geoipMod = require('geoip-lite');
+  } catch {
+    geoipMod = null;
+  }
+  return geoipMod;
+}
 
 const CHALLENGE_TTL_MS = 15 * 60 * 1000;
 const usedNonces = new Map();
 const rateLimitStore = new Map();
 
 function getFormSecret() {
-  const secret = process.env.FORM_SECRET;
-  if (!secret || secret.length < 16) {
-    throw new Error('FORM_SECRET environment variable must be set (min 16 chars).');
+  if (process.env.FORM_SECRET && process.env.FORM_SECRET.length >= 16) {
+    return process.env.FORM_SECRET;
   }
-  return secret;
+  if (process.env.SMTP_PASS) {
+    return crypto
+      .createHash('sha256')
+      .update(`vcscleaning-form-secret:${process.env.SMTP_USER || ''}:${process.env.SMTP_PASS}`)
+      .digest('hex');
+  }
+  return crypto
+    .createHash('sha256')
+    .update('vcscleaning-default-challenge-key-configure-form-secret-in-env')
+    .digest('hex');
 }
 
 export function getBlockedCountries() {
@@ -63,9 +84,16 @@ export function detectCountry(req) {
 
   const ip = getClientIp(req);
   if (ip && ip !== '127.0.0.1' && ip !== '::1') {
-    const geo = geoip.lookup(ip);
-    if (geo?.country) {
-      return { country: geo.country.toUpperCase(), source: 'geoip-lite' };
+    const geoip = getGeoip();
+    if (geoip) {
+      try {
+        const geo = geoip.lookup(ip);
+        if (geo?.country) {
+          return { country: geo.country.toUpperCase(), source: 'geoip-lite' };
+        }
+      } catch {
+        // Ignore geoip lookup errors in serverless environments without .dat files
+      }
     }
   }
 

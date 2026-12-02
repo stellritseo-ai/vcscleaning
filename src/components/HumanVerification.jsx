@@ -10,6 +10,13 @@ export default function HumanVerification({
   error,
   onRefresh,
 }) {
+  const errorText =
+    typeof error === 'string'
+      ? error
+      : typeof error?.message === 'string'
+        ? error.message
+        : '';
+
   return (
     <div className="lp-field--full">
       {/* Hidden Honeypot Trap (Invisible to real visitors; catches automated bots) */}
@@ -73,10 +80,10 @@ export default function HumanVerification({
         )}
       </div>
 
-      {error && (
+      {errorText && (
         <div className="lp-form-alert" role="alert">
           <i className="fa fa-exclamation-circle" aria-hidden="true" />
-          <span>{error}</span>
+          <span>{errorText}</span>
         </div>
       )}
     </div>
